@@ -37,8 +37,20 @@ const make = Effect.gen(function* () {
       Cache.get(branchProfiles, owner),
     ),
   });
+  // Any login that reads means GitHub is set up here; a broken map leaves `gh` to answer.
+  const ownerRoutedSignIn = Effect.try({
+    try: () => GitHubProfileAuth.configuredGitHubProfileOwners(),
+    catch: () => new GitHubProfileAuth.GitHubProfileUnavailableError({ account: "github.com" }),
+  }).pipe(
+    Effect.flatMap(
+      Effect.forEach((owner) => Effect.isSuccess(profiles.get(owner)), { concurrency: 4 }),
+    ),
+    Effect.map((working) => working.includes(true)),
+    Effect.orElseSucceed(() => false),
+  );
   return yield* Effect.forEach(BUILT_IN_SOURCE_CONTROL_DRIVER_LIST, (driver) =>
     driver.make.pipe(
+      Effect.provideService(GitHubRequestPolicy.OwnerRoutedSignIn, ownerRoutedSignIn),
       Effect.provideService(GitHubRequestPolicy.BranchLookupCredential, ({ host, owner, name }) =>
         GitHubProfileAuth.forRepository({ host, repository: `${owner}/${name}` }).pipe(
           Effect.provideService(GitHubProfileAuth.GitHubProfileAuth, cachedProfiles),
