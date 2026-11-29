@@ -28,10 +28,9 @@ interface ConfiguredGitHubProfile {
  * The host supplies owner -> existing provider profile and expected login.
  * Private organization and account names never belong in the public bundle.
  */
-function configuredProfileForOwner(
-  owner: string,
+function configuredProfiles(
   configuration = NodeProcess.env.COMMAND_CENTER_GITHUB_PROFILE_MAP,
-): ConfiguredGitHubProfile | null {
+): Record<string, Omit<ConfiguredGitHubProfile, "owner">> | null {
   if (configuration === undefined || configuration.trim() === "") return null;
   if (configuration.length > 4_096) throw new Error("GitHub profile map is invalid.");
   let parsed: unknown;
@@ -62,11 +61,31 @@ function configuredProfileForOwner(
       throw new Error("GitHub profile map is invalid.");
     }
   }
+  return parsed as Record<string, Omit<ConfiguredGitHubProfile, "owner">>;
+}
+
+function configuredProfileForOwner(
+  owner: string,
+  configuration?: string,
+): ConfiguredGitHubProfile | null {
+  const profiles = configuredProfiles(configuration);
   const normalizedOwner = owner.toLowerCase();
-  const value = Object.hasOwn(parsed, normalizedOwner)
-    ? (parsed as Record<string, Omit<ConfiguredGitHubProfile, "owner">>)[normalizedOwner]
-    : undefined;
+  const value =
+    profiles !== null && Object.hasOwn(profiles, normalizedOwner)
+      ? profiles[normalizedOwner]
+      : undefined;
   return value === undefined ? null : { ...value, owner: normalizedOwner };
+}
+
+/** One configured owner for each profile: reading them covers every login the host routes to. */
+export function configuredGitHubProfileOwners(
+  configuration?: string,
+): ReadonlyArray<ApprovedGitHubProfile> {
+  const ownerByProfile = new Map<string, ApprovedGitHubProfile>();
+  for (const [owner, { profile }] of Object.entries(configuredProfiles(configuration) ?? {})) {
+    if (!ownerByProfile.has(profile)) ownerByProfile.set(profile, owner);
+  }
+  return [...ownerByProfile.values()];
 }
 
 export function approvedGitHubProfileForOwner(

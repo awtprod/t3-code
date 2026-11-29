@@ -2,6 +2,7 @@ import { assert, expect, it } from "@effect/vitest";
 
 import {
   approvedGitHubProfileForOwner,
+  configuredGitHubProfileOwners,
   readGitHubProfileCredential,
   type RunProfileCli,
 } from "./GitHubProfileAuth.ts";
@@ -91,4 +92,15 @@ it("rejects unmapped owners and malformed host configuration before reading a cr
       "GitHub profile map is invalid.",
     );
   }
+});
+
+it("names one owner for each profile, however many owners share it", () => {
+  const shared = JSON.stringify({
+    exampleowner: { profile: "primary", login: "exampleowner" },
+    "example-team": { profile: "primary", login: "exampleowner" },
+    "example-org": { profile: "secondary", login: "examplelogin" },
+  });
+  assert.deepStrictEqual(configuredGitHubProfileOwners(shared), ["exampleowner", "example-org"]);
+  assert.deepStrictEqual(configuredGitHubProfileOwners(""), []);
+  expect(() => configuredGitHubProfileOwners("{")).toThrow("GitHub profile map is invalid.");
 });

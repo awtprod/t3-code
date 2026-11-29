@@ -44,6 +44,15 @@ export const BranchLookupCredential = Context.Reference<
   defaultValue: () => null,
 });
 
+/**
+ * Optional host-owned sign-in check, for a host that picks the GitHub login from the repository
+ * owner: `gh auth status` names no one account there. True when such a login works.
+ */
+export const OwnerRoutedSignIn = Context.Reference<Effect.Effect<boolean> | null>(
+  "@t3tools/source-control-github/server/GitHubRequestPolicy/OwnerRoutedSignIn",
+  { defaultValue: () => null },
+);
+
 export class GitHubApiRequestError extends Schema.TaggedError<GitHubApiRequestError>()(
   "GitHubApiRequestError",
   { host: Schema.String, operation: Schema.String, cause: Schema.Defect() },

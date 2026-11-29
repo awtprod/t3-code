@@ -215,6 +215,7 @@ export const makeDiscovery = Effect.gen(function* () {
   const process = sourceControlHost.process;
   const environment = yield* HostProcess.Environment;
   const appSignIn = yield* GitHubAppSignIn.GitHubAppSignIn;
+  const ownerRoutedSignIn = yield* GitHubRequestPolicy.OwnerRoutedSignIn;
   const offerAppSignIn = <A extends SourceControlProviderDiscoveryItem>(item: A): A =>
     appSignIn.enabled ? { ...item, appSignIn: true } : item;
 
@@ -248,7 +249,25 @@ export const makeDiscovery = Effect.gen(function* () {
         : signedIn
           ? `the ${appName} sign-in`
           : variable;
-      if (tokenSource === null || settings.hosts["github.com"]?.enabled === false) {
+      const hostEnabled = settings.hosts["github.com"]?.enabled !== false;
+      if (
+        tokenSource === null &&
+        hostEnabled &&
+        cli.auth.status !== "authenticated" &&
+        ownerRoutedSignIn !== null &&
+        (yield* ownerRoutedSignIn)
+      ) {
+        return offerAppSignIn({
+          ...cli,
+          status: "available" as const,
+          auth: providerAuth({
+            status: "authenticated",
+            host: "github.com",
+            detail: "This server picks the GitHub login from the repository owner.",
+          }),
+        } satisfies SourceControlProviderDiscoveryItem);
+      }
+      if (tokenSource === null || !hostEnabled) {
         return offerAppSignIn(cli);
       }
       const viewer = yield* api
