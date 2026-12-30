@@ -18,7 +18,7 @@ import { SidebarInset } from "../components/ui/sidebar";
 import { commandCenterEnvironment } from "../state/commandCenter";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { useEnvironmentQuery } from "../state/query";
-import { useEnvironmentSessionState } from "../state/session";
+import { useEnvironmentScope, useEnvironmentSessionState } from "../state/session";
 
 export const Route = createFileRoute("/_chat/inbox")({
   validateSearch: validateInboxSearch,
@@ -201,6 +201,7 @@ function InboxEnvironmentRoute({
     commandCenterEnvironment.bootstrap({ environmentId, input: {} }),
   );
   const session = useEnvironmentSessionState(environmentId);
+  const canApprove = useEnvironmentScope(environmentId, AuthCommandCenterApproveScope);
   const spaces = useMemo(
     () =>
       [...(bootstrapQuery.data?.spaces ?? [])].sort((left, right) =>
@@ -245,7 +246,7 @@ function InboxEnvironmentRoute({
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <InboxScreen
-        canApprove={session.data?.scopes?.includes(AuthCommandCenterApproveScope) === true}
+        canApprove={canApprove}
         environmentId={environmentId}
         environmentOptions={environmentOptions}
         digest={<DigestCard environmentId={environmentId} key={environmentId} />}
